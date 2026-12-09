@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "status": "candidate_unqualified",
+  "enforcement_active": false,
+  "cloud_only": true,
+  "additional_expenditure_limit_usd": 0,
+  "deny_unknown_cost": true,
+  "require_verified_provider_controls": true,
+  "require_current_authorization": true,
+  "max_concurrent_jobs": 1,
+  "max_job_minutes": 10,
+  "max_planned_runs": 3,
+  "max_recovery_retries": 1,
+  "max_total_runs": 4,
+  "allow_dependency_cache": false,
+  "allow_artifact_upload": false,
+  "allow_secrets": false,
+  "allow_paid_services": false,
+  "allow_external_provisioning": false,
+  "allow_deployment": false
+}

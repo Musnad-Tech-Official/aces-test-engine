@@ -1,0 +1,131 @@
+name: Foundation verification
+on:
+  push:
+    branches: [foundation/wp-001]
+permissions:
+  contents: read
+concurrency:
+  group: foundation-verify
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Preflight and fixed run mode
+        id: preflight
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "Musnad-Tech-Official/aces-test-engine"
+          test "$GITHUB_EVENT_NAME" = "push"
+          test "$GITHUB_REF" = "refs/heads/foundation/wp-001"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(node -p 'process.versions.node')" = "$(cat .node-version)"
+          node --version
+          npm --version
+          if git ls-files --error-unmatch -- package-lock.json >/dev/null 2>&1; then
+            test -f package-lock.json
+            test ! -L package-lock.json
+            echo 'mode=verify' >> "$GITHUB_OUTPUT"
+          else
+            test ! -e package-lock.json
+            test ! -L package-lock.json
+            echo 'mode=generate' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Generate genuine npm lockfile
+        if: steps.preflight.outputs.mode == 'generate'
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --lockfile-version=3 --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+          git diff --exit-code -- package.json
+      - name: Validate lockfile and recover generation evidence
+        env:
+          FOUNDATION_MODE: ${{ steps.preflight.outputs.mode }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import { createHash } from 'node:crypto';
+          const requireThat = (ok) => { if (!ok) throw new Error('Foundation lockfile policy rejected'); };
+          const knownKeys = (value, allowed) => value !== null && typeof value === 'object' &&
+            !Array.isArray(value) && Object.keys(value).every(k => allowed.includes(k));
+          requireThat(['generate', 'verify'].includes(process.env.FOUNDATION_MODE));
+          const raw = fs.readFileSync('package-lock.json');
+          requireThat(raw.length > 0 && raw.length <= 8192);
+          const lock = JSON.parse(raw.toString('utf8'));
+          // Require ordinary npm JSON formatting; refuse raw data with hidden/duplicate fields.
+          requireThat(raw.toString('utf8') === JSON.stringify(lock, null, 2) + '\n');
+          requireThat(knownKeys(lock, ['name', 'version', 'lockfileVersion', 'requires', 'packages']));
+          requireThat(lock.name === 'aces-test-engine' && lock.version === '0.0.0' &&
+            lock.lockfileVersion === 3 && lock.requires === true);
+          const expected = ['node_modules/@types/node', 'node_modules/typescript', 'node_modules/undici-types'];
+          requireThat(knownKeys(lock.packages, ['', ...expected]));
+          requireThat(Object.keys(lock.packages).length === 4);
+          const root = lock.packages[''];
+          requireThat(knownKeys(root, ['name', 'version', 'devDependencies', 'engines']));
+          requireThat(root.name === 'aces-test-engine' && root.version === '0.0.0');
+          requireThat(knownKeys(root.devDependencies, ['@types/node', 'typescript']));
+          requireThat(root.devDependencies['@types/node'] === '24.10.0' && root.devDependencies.typescript === '5.9.3');
+          requireThat(knownKeys(root.engines, ['node']) && root.engines.node === '24.24.0');
+          for (const path of expected) {
+            const item = lock.packages[path];
+            requireThat(knownKeys(item, ['version', 'resolved', 'integrity', 'dev', 'license', 'dependencies', 'engines', 'bin']));
+            const name = path.slice('node_modules/'.length);
+            const leaf = name.split('/').at(-1);
+            requireThat(typeof item.version === 'string' && /^\d+\.\d+\.\d+$/.test(item.version));
+            requireThat(item.resolved === 'https://registry.npmjs.org/' + name + '/-/' + leaf + '-' + item.version + '.tgz');
+            requireThat(typeof item.integrity === 'string' && /^sha512-[A-Za-z0-9+/]{86}==$/.test(item.integrity));
+            requireThat(item.dev === true);
+            if (item.license !== undefined)
+              requireThat(typeof item.license === 'string' && /^[A-Za-z0-9 .()+-]{1,80}$/.test(item.license));
+            if (item.engines !== undefined)
+              requireThat(knownKeys(item.engines, ['node', 'npm']) &&
+                Object.values(item.engines).every(v => typeof v === 'string' && /^[0-9<>=~^.* xX| -]{1,80}$/.test(v)));
+            if (name === '@types/node') {
+              requireThat(item.version === root.devDependencies[name] &&
+                knownKeys(item.dependencies, ['undici-types']) &&
+                typeof item.dependencies['undici-types'] === 'string' &&
+                /^[0-9<>=~^.* xX| -]{1,80}$/.test(item.dependencies['undici-types']));
+            } else {
+              requireThat(item.dependencies === undefined);
+            }
+            if (name === 'typescript') {
+              requireThat(item.version === root.devDependencies[name] &&
+                knownKeys(item.bin, ['tsc', 'tsserver']) &&
+                item.bin.tsc === 'bin/tsc' && item.bin.tsserver === 'bin/tsserver');
+            } else {
+              requireThat(item.bin === undefined);
+            }
+          }
+          console.log('LOCKFILE_SHA256=' + createHash('sha256').update(raw).digest('hex'));
+          if (process.env.FOUNDATION_MODE === 'generate') {
+            console.log('LOCKFILE_BASE64_BEGIN');
+            console.log(raw.toString('base64'));
+            console.log('LOCKFILE_BASE64_END');
+          }
+          NODE
+      - name: Reproducible install
+        if: steps.preflight.outputs.mode == 'verify'
+        run: npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+      - name: Typecheck
+        if: steps.preflight.outputs.mode == 'verify'
+        run: npm run typecheck
+      - name: Build
+        if: steps.preflight.outputs.mode == 'verify'
+        run: npm run build
+      - name: Test
+        if: steps.preflight.outputs.mode == 'verify'
+        run: npm test
+      - name: Verify tracked files unchanged
+        if: steps.preflight.outputs.mode == 'verify'
+        run: git diff --exit-code
