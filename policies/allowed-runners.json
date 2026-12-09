@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "status": "candidate_unqualified",
+  "enforcement_active": false,
+  "default_decision": "deny",
+  "candidates": [
+    {
+      "provider": "github-actions",
+      "hosting": "github-hosted",
+      "runner_class": "standard",
+      "label": "ubuntu-24.04",
+      "repository_visibility": "public",
+      "qualification_required": true
+    }
+  ],
+  "allow_larger_runners": false,
+  "allow_self_hosted_runners": false,
+  "allow_unqualified_runners": false,
+  "allow_paid_runners": false
+}
