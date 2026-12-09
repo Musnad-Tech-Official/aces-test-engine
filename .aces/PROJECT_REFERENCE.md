@@ -2,7 +2,7 @@
 
 Project: ACES Test Engine
 Project ID: ATE-001
-Framework: ACES V3
+Framework: ACES V3.1
 Profile: Advanced
 Approved system baseline: BASELINE-001 v1.0
 

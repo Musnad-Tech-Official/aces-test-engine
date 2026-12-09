@@ -1,6 +1,6 @@
 # Agent entry instructions
 
-This repository implements ACES Test Engine (ATE-001) under ACES V3. It is an engineering infrastructure project, not a product repository.
+This repository implements ACES Test Engine (ATE-001) under ACES V3.1. It is an engineering infrastructure project, not a product repository.
 
 Before any mutation, retrieve the current authorized project baseline and applicable task contract from the approved private source through permitted access. Confirm the exact repository, branch, revision, actor, scope, authorization validity, readiness and cost constraints. If authoritative records are missing, stale or inconsistent, stop affected work. A manifest or Git commit is not an approval.
 

@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "project_id": "ATE-001",
   "project_name": "ACES Test Engine",
-  "framework": "ACES V3",
+  "framework": "ACES V3.1",
   "profile": "Advanced",
   "system_baseline": {
     "id": "BASELINE-001",
