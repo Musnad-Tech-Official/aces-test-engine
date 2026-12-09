@@ -1,0 +1,19 @@
+{
+  "name": "aces-test-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloud-native autonomous testing infrastructure for ACES engineering projects.",
+  "engines": {
+    "node": "24.24.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/tests/foundation.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.0",
+    "typescript": "5.9.3"
+  }
+}
